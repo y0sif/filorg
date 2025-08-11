@@ -1,61 +1,79 @@
 use std::fs::read_dir;
 use std::io::stdin;
 use std::path::PathBuf;
+
 fn main() {
-    //input user for path
+    let path = get_user_input();
+    let file_types = create_file_types();
+    
+    create_test_files(&path);
+    
+    if let Err(e) = organize_directory(&path, &file_types) {
+        eprintln!("Error organizing directory: {}", e);
+    }
+}
+
+fn get_user_input() -> String {
     let mut path = String::new();
     println!("Enter the path to the directory:");
     stdin().read_line(&mut path).expect("Failed to read line");
+    path.trim().to_string()
+}
+
+fn organize_directory(path: &str, file_types: &std::collections::HashMap<&str, &str>) -> Result<(), Box<dyn std::error::Error>> {
+    let entries = read_dir(path)?;
     
-    //trim the path to remove any trailing newline characters
-    let path = path.trim();
-    
-    // hashmap to know what files should be moved to a directory depending on their extension
-    // text files, images, documents, videos, misc, etc.
-    // for simplicity, we will just use a hashmap with one entry
-    let file_types = create_file_types();
-
-    //read the directory
-    match read_dir(path) {
-        Ok(entries) => {
-            for entry in entries {
-                match entry {
-                    Ok(e) => {
-                        // print file name
-                        if e.file_type().map_or(false, |ft| !ft.is_dir()) {
-                            // print file extension
-                            if let Some(ext) = e.path().extension() {
-                                println!("File: {} (Extension: {})", e.file_name().to_string_lossy(), ext.to_string_lossy());
-                            } 
-                            // check if the file extension is in the hashmap
-                            if let Some(dir) = file_types.get(&e.path().extension().and_then(|ext| ext.to_str()).unwrap_or("")) {
-                                // print the directory to which the file should
-                                // be moved
-                                println!("Move to: {}", dir);
-                                // move the file to the directory
-                                let full_dir = create_dir(dir, path);
-                                // use the path given by the user
-                                // join the directory with the file name
-                                move_file(e.file_name().to_str().unwrap(), e.path(), full_dir)
-                            } else {
-                                // if the file extension is not in the hashmap,
-                                // print that it is a miscellaneous file
-                                println!("Move to: Miscellaneous");
-
-                                let full_dir = create_dir("Miscellaneous", path);
-
-                                move_file(e.file_name().to_str().unwrap(), e.path(), full_dir)
-                            }
-
-                        }
-
-                    },
-                    Err(e) => eprintln!("Error reading entry: {}", e),
-                }
-            }
-        },
-        Err(e) => eprintln!("Error reading directory: {}", e),
+    for entry in entries {
+        let entry = entry?;
+        if is_file(&entry) {
+            process_file(&entry, file_types, path)?;
+        }
     }
+    
+    Ok(())
+}
+
+fn is_file(entry: &std::fs::DirEntry) -> bool {
+    entry.file_type().map_or(false, |ft| !ft.is_dir())
+}
+
+fn process_file(
+    entry: &std::fs::DirEntry, 
+    file_types: &std::collections::HashMap<&str, &str>, 
+    base_path: &str
+) -> Result<(), Box<dyn std::error::Error>> {
+    let file_name = entry.file_name();
+    let file_path = entry.path();
+    
+    // Print file information
+    if let Some(ext) = file_path.extension() {
+        println!("File: {} (Extension: {})", 
+                file_name.to_string_lossy(), 
+                ext.to_string_lossy());
+    }
+    
+    // Determine target directory
+    let target_dir = determine_target_directory(&file_path, file_types);
+    println!("Move to: {}", target_dir);
+    
+    // Create directory and move file
+    let full_dir = create_dir(&target_dir, base_path);
+    move_file(file_name.to_str().unwrap(), file_path, full_dir);
+    
+    Ok(())
+}
+
+fn determine_target_directory(
+    file_path: &std::path::Path, 
+    file_types: &std::collections::HashMap<&str, &str>
+) -> String {
+    let extension = file_path.extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("");
+    
+    file_types.get(extension)
+        .map(|&dir| dir.to_string())
+        .unwrap_or_else(|| "Miscellaneous".to_string())
 }
 
 fn create_dir(dir_name: &str, path: &str) -> String {
