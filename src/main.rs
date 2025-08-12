@@ -1,5 +1,4 @@
 use std::fs::read_dir;
-use std::io::stdin;
 use std::path::PathBuf;
 use std::collections::HashMap;
 use clap::Parser;
@@ -58,7 +57,7 @@ impl OrganizationSummary {
 #[command(version)]
 struct Args {
     /// The directory to organize
-    path: Option<String>,
+    path: String,
     
     /// Simulate the organization without actually moving files
     #[arg(long, short)]
@@ -72,31 +71,19 @@ struct Args {
 fn main() {
     let args = Args::parse();
     
-    let path = match args.path {
-        Some(p) => p,
-        None => get_user_input(),
-    };
-    
     if args.create_test {
-        create_test_files(&path);
-        println!("✅ Test files created in: {}", path);
-        println!("💡 Now run 'filorg {} --simulate' to see what would be organized", path);
-        println!("💡 Or run 'filorg {}' to actually organize the files", path);
+        create_test_files(&args.path);
+        println!("✅ Test files created in: {}", args.path);
+        println!("💡 Now run 'filorg {} --simulate' to see what would be organized", args.path);
+        println!("💡 Or run 'filorg {}' to actually organize the files", args.path);
         return;
     }
     
     let file_types = create_file_types();
     
-    if let Err(e) = organize_directory(&path, &file_types, args.simulate) {
+    if let Err(e) = organize_directory(&args.path, &file_types, args.simulate) {
         eprintln!("Error organizing directory: {}", e);
     }
-}
-
-fn get_user_input() -> String {
-    let mut path = String::new();
-    println!("Enter the path to the directory:");
-    stdin().read_line(&mut path).expect("Failed to read line");
-    path.trim().to_string()
 }
 
 fn organize_directory(path: &str, file_types: &std::collections::HashMap<&str, &str>, simulate: bool) -> Result<(), Box<dyn std::error::Error>> {
@@ -205,7 +192,7 @@ fn create_test_files(path: &str) {
         return;
     }
     
-    let file_types = vec!["txt", "jpg", "png", "mp4", "mp3", "pdf", "doc", "docx", "xlsx", "pptx", "ppt", "zip", "rar"];
+    let file_types = vec!["txt", "jpg", "png", "mp4", "mkv", "mp3", "wav", "pdf", "doc", "docx", "xlsx", "pptx", "ppt", "zip", "rar", "7z", "tar"];
     let mut created_count = 0;
     
     for ext in file_types {
@@ -232,7 +219,9 @@ fn create_file_types() -> std::collections::HashMap<&'static str, &'static str> 
     file_types.insert("jpg", "Image");
     file_types.insert("png", "Image");
     file_types.insert("mp4", "Video");
+    file_types.insert("mkv", "Video");
     file_types.insert("mp3", "Audio");
+    file_types.insert("wav", "Audio");
     file_types.insert("pdf", "Document");
     file_types.insert("doc", "Document");
     file_types.insert("docx", "Document");
@@ -241,5 +230,7 @@ fn create_file_types() -> std::collections::HashMap<&'static str, &'static str> 
     file_types.insert("ppt", "Presentation");
     file_types.insert("zip", "Compressed Files");
     file_types.insert("rar", "Compressed Files");
+    file_types.insert("7z", "Compressed Files");
+    file_types.insert("tar", "Compressed Files");
     file_types
 }
