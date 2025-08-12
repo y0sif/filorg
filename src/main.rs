@@ -2,14 +2,35 @@ use std::fs::read_dir;
 use std::path::PathBuf;
 use std::collections::HashMap;
 use clap::Parser;
+use phf::phf_map;
+
+static FILE_TYPES: phf::Map<&'static str, &'static str> = phf_map! {
+    "txt" => "Text",
+    "jpg" => "Image",
+    "png" => "Image",
+    "mp4" => "Video",
+    "mkv" => "Video",
+    "mp3" => "Audio",
+    "wav" => "Audio",
+    "pdf" => "Document",
+    "doc" => "Document",
+    "docx" => "Document",
+    "xlsx" => "Document",
+    "pptx" => "Presentation",
+    "ppt" => "Presentation",
+    "zip" => "Compressed Files",
+    "rar" => "Compressed Files",
+    "7z" => "Compressed Files",
+    "tar" => "Compressed Files",
+};
 
 #[derive(Debug)]
-struct OrganizationSummary {
+struct Summary {
     total_files: u32,
     directories: HashMap<String, u32>,
 }
 
-impl OrganizationSummary {
+impl Summary {
     fn new() -> Self {
         Self {
             total_files: 0,
@@ -79,16 +100,14 @@ fn main() {
         return;
     }
     
-    let file_types = create_file_types();
-    
-    if let Err(e) = organize_directory(&args.path, &file_types, args.simulate) {
+    if let Err(e) = organize_directory(&args.path, args.simulate) {
         eprintln!("Error organizing directory: {}", e);
     }
 }
 
-fn organize_directory(path: &str, file_types: &std::collections::HashMap<&str, &str>, simulate: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn organize_directory(path: &str, simulate: bool) -> Result<(), Box<dyn std::error::Error>> {
     let entries = read_dir(path)?;
-    let mut summary = OrganizationSummary::new();
+    let mut summary = Summary::new();
     
     if simulate {
         println!("🔍 SIMULATION MODE - No files will be moved");
@@ -98,7 +117,7 @@ fn organize_directory(path: &str, file_types: &std::collections::HashMap<&str, &
     for entry in entries {
         let entry = entry?;
         if is_file(&entry) {
-            let target_dir = process_file(&entry, file_types, path, simulate)?;
+            let target_dir = process_file(&entry, path, simulate)?;
             summary.add_file(&target_dir);
         }
     }
@@ -120,7 +139,6 @@ fn is_file(entry: &std::fs::DirEntry) -> bool {
 
 fn process_file(
     entry: &std::fs::DirEntry, 
-    file_types: &std::collections::HashMap<&str, &str>, 
     base_path: &str,
     simulate: bool
 ) -> Result<String, Box<dyn std::error::Error>> {
@@ -138,7 +156,7 @@ fn process_file(
     }
     
     // Determine target directory
-    let target_dir = determine_target_directory(&file_path, file_types);
+    let target_dir = determine_target_directory(&file_path);
     
     if simulate {
         println!("   ➜ Would move to: {}", target_dir);
@@ -152,15 +170,12 @@ fn process_file(
     Ok(target_dir)
 }
 
-fn determine_target_directory(
-    file_path: &std::path::Path, 
-    file_types: &std::collections::HashMap<&str, &str>
-) -> String {
+fn determine_target_directory(file_path: &std::path::Path) -> String {
     let extension = file_path.extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or("");
     
-    file_types.get(extension)
+    FILE_TYPES.get(extension)
         .map(|&dir| dir.to_string())
         .unwrap_or_else(|| "Miscellaneous".to_string())
 }
@@ -211,26 +226,4 @@ fn create_test_files(path: &str) {
     }
     
     println!("📊 Created {} test files", created_count);
-}
-
-fn create_file_types() -> std::collections::HashMap<&'static str, &'static str> {
-    let mut file_types = std::collections::HashMap::new();
-    file_types.insert("txt", "Text");
-    file_types.insert("jpg", "Image");
-    file_types.insert("png", "Image");
-    file_types.insert("mp4", "Video");
-    file_types.insert("mkv", "Video");
-    file_types.insert("mp3", "Audio");
-    file_types.insert("wav", "Audio");
-    file_types.insert("pdf", "Document");
-    file_types.insert("doc", "Document");
-    file_types.insert("docx", "Document");
-    file_types.insert("xlsx", "Document");
-    file_types.insert("pptx", "Presentation");
-    file_types.insert("ppt", "Presentation");
-    file_types.insert("zip", "Compressed Files");
-    file_types.insert("rar", "Compressed Files");
-    file_types.insert("7z", "Compressed Files");
-    file_types.insert("tar", "Compressed Files");
-    file_types
 }
